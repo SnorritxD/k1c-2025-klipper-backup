@@ -189,3 +189,10 @@ This project is provided **"as is"**, without warranty of any kind, express or i
 **Made for the Creality K1C community** 🧡
 
 </div>
+
+## Source and licensing
+
+This is a K1C (2025)-specific backup installer and helper maintained in this repository. It configures Git-based backups of the printer's Klipper configuration to a GitHub repository chosen by the user.
+
+This repository does not contain a LICENSE file. No open-source license is granted for the original installer, helper script, or documentation. Git, Klipper, Creality firmware and GitHub are separate third-party projects/services; their names and use here do not imply endorsement or ownership.
+
