@@ -17,4 +17,4 @@ jobs:
       - name: ShellCheck uitvoeren
         uses: ludeeus/action-shellcheck@master
         with:
-          severity: warning
+          severity: error
