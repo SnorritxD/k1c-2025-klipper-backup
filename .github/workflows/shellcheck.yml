@@ -1,0 +1,20 @@
+name: ShellCheck Scripts
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  shellcheck:
+    name: Controleer Shell Scripts
+    runs-on: ubuntu-latest
+    steps:
+      - name: Code ophalen
+        uses: actions/checkout@v4
+
+      - name: ShellCheck uitvoeren
+        uses: ludeeus/action-shellcheck@master
+        with:
+          severity: warning
