@@ -8,13 +8,13 @@ on:
 
 jobs:
   shellcheck:
-    name: Controleer Shell Scripts
+    name: Check Shell Scripts
     runs-on: ubuntu-latest
     steps:
-      - name: Code ophalen
+      - name: Checkout code
         uses: actions/checkout@v7
 
-      - name: ShellCheck uitvoeren
+      - name: Run ShellCheck
         uses: ludeeus/action-shellcheck@master
         with:
           severity: error
