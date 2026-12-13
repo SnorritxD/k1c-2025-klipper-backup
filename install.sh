@@ -9,7 +9,7 @@ fi
 
 cd "$CONFIG_DIR" || exit 1
 
-export PATH=/opt/bin:/opt/sbin:/usr/bin:/bin:$PATH
+export PATH="/opt/bin:/opt/sbin:/usr/bin:/bin:$PATH"
 export HOME=/usr/data
 
 echo "=========================================="
@@ -27,10 +27,36 @@ if ! command -v git >/dev/null 2>&1; then
     fi
 fi
 
-read -p "GitHub Username: " GH_USER
-read -p "GitHub Email Address: " GH_EMAIL
-read -p "GitHub Repository Name: " GH_REPO
-read -p "Personal Access Token PAT: " GH_TOKEN
+printf "GitHub Username: "
+IFS= read -r GH_USER
+
+printf "GitHub Email Address: "
+IFS= read -r GH_EMAIL
+
+printf "GitHub Repository Name: "
+IFS= read -r GH_REPO
+
+printf "Personal Access Token PAT: "
+
+if [ ! -t 0 ] || ! stty -echo; then
+    echo "Error: Cannot safely read the PAT without terminal input."
+    exit 1
+fi
+
+trap 'stty echo 2>/dev/null || true' 0
+trap 'exit 1' HUP INT TERM
+
+IFS= read -r GH_TOKEN
+READ_STATUS=$?
+
+stty echo
+trap - 0 HUP INT TERM
+printf "\n"
+
+if [ "$READ_STATUS" -ne 0 ]; then
+    echo "Error: Failed to read the PAT."
+    exit 1
+fi
 
 if [ -z "$GH_USER" ] || [ -z "$GH_EMAIL" ] || [ -z "$GH_REPO" ] || [ -z "$GH_TOKEN" ]; then
     echo "Error: All fields are required."
@@ -102,31 +128,49 @@ else
 fi
 
 echo "[4/5] Configuring Git repository..."
+
+# Trust only the printer configuration directory.
+git config --global --unset-all safe.directory '^\*$' 2>/dev/null || true
 git config --global --add safe.directory /usr/data/printer_data/config
-git config --global --add safe.directory '*'
 
 if [ ! -d ".git" ]; then
     git init
 fi
 
-# Ensure the .git directory is fully writable from the start for Klipper/root
-chmod -R 777 .git
-
 git config user.name "$GH_USER"
 git config user.email "$GH_EMAIL"
-git remote remove origin 2>/dev/null
-git remote add origin "https://${GH_USER}:${GH_TOKEN}@github.com/${GH_USER}/${GH_REPO}.git"
+
+# Store GitHub credentials outside the repository.
+if ! git credential-store --file="$HOME/.git-credentials" store <<EOF
+protocol=https
+host=github.com
+username=$GH_USER
+password=$GH_TOKEN
+
+EOF
+then
+    echo "Error: Failed to store GitHub credentials."
+    exit 1
+fi
+
+chmod 600 "$HOME/.git-credentials"
+git config --global credential.helper "store --file=$HOME/.git-credentials"
+unset GH_TOKEN
+
+# Configure a token-free remote URL.
+git remote remove origin 2>/dev/null || true
+git remote add origin "https://github.com/${GH_USER}/${GH_REPO}.git"
 git branch -M main
 
-echo "[5/5] Running initial backup and setting permissions..."
+echo "[5/5] Running initial backup..."
 git -c safe.directory=/usr/data/printer_data/config add .
 git -c safe.directory=/usr/data/printer_data/config commit -m "Initial Creality K1C (2025 Model) auto-backup"
 
-# Force push to overwrite empty remote or conflict files smoothly
-git -c safe.directory=/usr/data/printer_data/config push -u origin main --force
-
-# Grant full permissions to ensure the service user has access
-chmod -R 777 .git
+# Push without overwriting existing remote history.
+if ! git -c safe.directory=/usr/data/printer_data/config push -u origin main; then
+    echo "Error: Initial push failed. Check the GitHub repository and credentials."
+    exit 1
+fi
 
 echo ""
 echo "=========================================="
