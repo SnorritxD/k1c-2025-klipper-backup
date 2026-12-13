@@ -36,22 +36,59 @@ IFS= read -r GH_EMAIL
 printf "GitHub Repository Name: "
 IFS= read -r GH_REPO
 
-printf "Personal Access Token PAT: "
+printf "GitHub Personal Access Token (input hidden, * shown): "
 
-if [ ! -t 0 ] || ! stty -echo; then
-    echo "Error: Cannot safely read the PAT without terminal input."
+if [ ! -t 0 ] || [ ! -t 1 ]; then
+    echo "Error: Interactive terminal required."
     exit 1
 fi
 
-trap 'stty echo 2>/dev/null || true' 0
+OLD_STTY=$(stty -g) || exit 1
+
+restore_terminal() {
+    stty "$OLD_STTY" 2>/dev/null || true
+}
+
+if ! stty -echo -icanon min 1 time 0; then
+    echo "Error: Cannot configure terminal."
+    exit 1
+fi
+
+GH_TOKEN=""
+READ_STATUS=0
+
+trap 'restore_terminal' 0
 trap 'exit 1' HUP INT TERM
 
-IFS= read -r GH_TOKEN
-READ_STATUS=$?
+while :
+do
+    BYTE=$(dd bs=1 count=1 2>/dev/null </dev/tty | od -An -tu1 | tr -d ' ')
 
-stty echo
+    [ -n "$BYTE" ] || {
+        READ_STATUS=1
+        break
+    }
+
+    case "$BYTE" in
+        10|13)
+            break
+            ;;
+        8|127)
+            if [ -n "$GH_TOKEN" ]; then
+                GH_TOKEN=${GH_TOKEN%?}
+                printf '\b \b'
+            fi
+            ;;
+        *)
+            GH_TOKEN="${GH_TOKEN}$(printf "\\$(printf '%03o' "$BYTE")")"
+            printf '*'
+            ;;
+    esac
+done
+
+restore_terminal
 trap - 0 HUP INT TERM
-printf "\n"
+printf '\n'
 
 if [ "$READ_STATUS" -ne 0 ]; then
     echo "Error: Failed to read the PAT."
