@@ -62,9 +62,11 @@ The installer prompts you for:
 * Repository name
 * Personal Access Token (PAT)
 
+The PAT is entered without displaying its characters; an asterisk (`*`) is shown for each character typed. The installer requires an interactive terminal for this step.
+
 It then configures Git, creates `git_backup.sh`, writes `.gitignore`, attempts to add the macro to `printer.cfg`, and attempts an initial push to GitHub.
 
-> **Important:** The initial push uses `git push --force`. If the remote `main` branch already contains files or commits, its existing history may be overwritten. Use a dedicated, empty repository unless you intentionally want to replace the remote branch.
+> **Important:** The initial push uses a normal `git push -u origin main`; it does not force-push or overwrite remote history. If the remote `main` branch already contains commits that are not in the local repository, Git may reject the push as a non-fast-forward update. An empty repository is strongly recommended.
 
 ## ⚙️ How it works
 
@@ -76,6 +78,8 @@ The installer configures the following files under `/usr/data/printer_data/confi
 | `git_backup.sh` | Stages eligible changes, attempts a timestamped commit, and pushes `main` to GitHub.                            |
 | `printer.cfg`   | Receives the `BACKUP_GITHUB` macro if the installer finds the file and does not find the macro already present. |
 | `.git/`         | Stores the local Git repository, history, settings, and remote configuration.                                   |
+
+The installer initializes a Git repository if `.git/` does not already exist. If a repository is already present, it reuses that local repository, removes any existing `origin` remote, and configures the remote selected during setup. It does not merge unrelated local and remote histories.
 
 ## 🧹 Files excluded from Git
 
@@ -111,7 +115,7 @@ The macro invokes:
 
 `/usr/data/printer_data/config/git_backup.sh`
 
-The backup script stages eligible changes, attempts to create a commit with a timestamp, and pushes the `main` branch to GitHub. A failed push results in an error message.
+The backup script stages eligible changes, attempts to create a commit with a timestamp, and pushes the `main` branch to GitHub. A failed push results in an error message. If there are no new changes, Git may report that there is nothing to commit; the script still attempts the push.
 
 ## ⏱️ Optional: Back up after every print
 
@@ -143,15 +147,21 @@ This is an optional manual configuration, not something the installer adds autom
 
 **Protect your GitHub Personal Access Token.**
 
-The installer configures the Git remote using an HTTPS URL containing the supplied token. Git can store this URL in the local repository configuration, making the token accessible to users who can read that configuration.
+The installer stores the supplied GitHub credentials using Git's `credential-store` helper in:
+
+`/usr/data/.git-credentials`
+
+The file is assigned permission mode `600`, so access is restricted to its owner under normal Unix file-permission rules. **The credential-store file is plaintext; the token is not encrypted.** The Git remote itself uses a token-free HTTPS URL:
+
+`https://github.com/USERNAME/REPOSITORY.git`
+
+The token is therefore not embedded in the repository's `.git/config` remote URL.
 
 * Use a dedicated token with only the permissions required for the backup repository.
 * Never share your token in screenshots, logs, or public documentation.
-* Restrict access to the printer and its configuration directory.
+* Restrict root and physical access to the printer and its configuration directory.
 * Revoke and replace the token if it is exposed.
-* Use a dedicated backup repository to avoid accidentally overwriting unrelated files or history.
-
-The installer also runs `chmod -R 777 .git`, granting all local users read, write, and execute permissions on the Git metadata directory. This is permissive and has security implications on systems with multiple users.
+* Remember that deleting the local Git repository does not delete the credential file in `/usr/data`.
 
 ## ⚠️ Important limitations
 
@@ -161,7 +171,7 @@ The installer also runs `chmod -R 777 .git`, granting all local users read, writ
 * If `printer.cfg` is missing, the macro must be configured manually.
 * If `BACKUP_GITHUB` is already present, the installer does not add another copy.
 * Existing Git repositories are reused; the installer does not automatically merge their history with the remote.
-* The initial push uses `--force` and may overwrite the remote `main` branch.
+* The initial push is a normal, non-forced push. It can fail if the remote `main` branch contains unrelated or newer commits.
 * The backup script stages eligible files in the configuration directory; it does not create a separate archive of the entire printer.
 * A successful push does not independently verify that every desired file was backed up.
 
@@ -174,13 +184,13 @@ cd /usr/data/printer_data/config
 rm -rf .git git_backup.sh .gitignore
 ```
 
-**Warning:** removing `.git` deletes the local Git history and remote configuration. It does not remove the macro from `printer.cfg`, and it does not delete your remote GitHub repository. Back up any important local data before running these commands.
+**Warning:** removing `.git` deletes the local Git history and remote configuration. It does not remove the macro from `printer.cfg`, delete your remote GitHub repository, or remove the saved credentials in `/usr/data/.git-credentials`. Back up any important local data before running these commands.
 
-After cleanup, rerunning the installer will initialize a new local Git repository and attempt another initial push. Because that push uses `--force`, make sure the target remote branch contains nothing you need to preserve.
+After cleanup, rerunning the installer initializes a new local Git repository and attempts a normal initial push. It will not force-overwrite the remote branch. If the remote `main` branch already contains commits that are not part of the new local history, the push can be rejected. Use an empty repository or resolve the histories separately before retrying.
 
 ## ⚖️ Disclaimer
 
-This project is provided **"as is"**, without warranty of any kind, express or implied. Use it at your own risk. The author and contributors are not responsible for data loss, overwritten remote history, exposed credentials, printer issues, or other damage resulting from use of this installer.
+This project is provided **"as is"**, without warranty of any kind, express or implied. Use it at your own risk. The author and contributors are not responsible for data loss, failed backups, exposed credentials, printer issues, or other damage resulting from use of this installer.
 
 ---
 
