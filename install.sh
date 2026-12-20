@@ -80,7 +80,7 @@ do
             fi
             ;;
         *)
-            GH_TOKEN="${GH_TOKEN}$(printf "\\$(printf '%03o' "$BYTE")")"
+            GH_TOKEN="${GH_TOKEN}$(printf '%b' "\\$(printf '%03o' "$BYTE")")"
             printf '*'
             ;;
     esac
